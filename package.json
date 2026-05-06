@@ -1,0 +1,10 @@
+{
+  "name": "platformview-antigravity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Single-page UK live departures board prepared for Google Antigravity.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}

@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>PlatformView — UK Live Departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oswald:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080808;--bg2:#0d0d0d;--bg3:#111;
+  --amber:#FFD500;--amber2:#c8a800;--amber3:#7a6500;
+  --red:#FF3B3B;--green:#00C853;--orange:#FF9100;
+  --white:#fff;--grey:#444;--grey2:#222;
+  --border:#1a1a1a;--border2:#2a2a2a;
+  --fm:'Share Tech Mono',monospace;
+  --fd:'Oswald',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--amber);font-family:var(--fd);height:100%;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+
+/* ═══════════════════════════════════════════
+   TOP BAR
+═══════════════════════════════════════════ */
+.topbar{background:var(--bg3);border-bottom:2px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;z-index:100;flex-wrap:wrap;position:relative}
+
+/* Station Search */
+.search-wrap{position:relative;flex:1 1 220px;min-width:180px;max-width:400px}
+.search-wrap input{width:100%;background:#000;border:1.5px solid var(--border2);color:var(--amber);padding:9px 38px 9px 14px;font-size:16px;font-family:var(--fd);font-weight:600;letter-spacing:.8px;outline:none;border-radius:3px;transition:border-color .15s;-webkit-appearance:none}
+.search-wrap input:focus{border-color:var(--amber)}
+.search-wrap input::placeholder{color:var(--grey);font-weight:300}
+.search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--amber);font-size:14px;cursor:pointer;width:26px;height:26px;display:none;align-items:center;justify-content:center;border-radius:2px;opacity:.7}
+.search-clear:hover{opacity:1;background:var(--border)}
+.search-clear.on{display:flex}
+
+/* Suggestions dropdown */
+.sugs{position:absolute;top:calc(100% + 2px);left:0;right:0;z-index:500;background:var(--bg3);border:1.5px solid var(--border2);border-top:none;max-height:320px;overflow-y:auto;display:none;border-radius:0 0 4px 4px;-webkit-overflow-scrolling:touch;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.sugs.show{display:block}
+.sug{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;touch-action:manipulation}
+.sug:last-child{border-bottom:none}
+.sug:hover,.sug.active{background:#1a1a00}
+.sug-badge{font-family:var(--fm);font-size:9px;font-weight:700;padding:2px 8px;border-radius:2px;flex-shrink:0;letter-spacing:.5px}
+.sug-body{flex:1;overflow:hidden}
+.sug-name{font-size:14px;font-weight:600;color:var(--amber);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug-sub{font-family:var(--fm);font-size:9px;color:var(--grey);letter-spacing:.5px;margin-top:1px}
+
+/* Line filter dropdown */
+.line-filter{flex-shrink:0}
+.line-filter select{background:#000;border:1.5px solid var(--border2);color:var(--amber);padding:9px 30px 9px 12px;font-size:13px;font-family:var(--fd);font-weight:600;letter-spacing:.5px;outline:none;border-radius:3px;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='5'><path fill='%23FFD500' d='M0 0l4.5 5L9 0z'/></svg>");background-repeat:no-repeat;background-position:right 10px center;min-width:130px;max-width:160px;transition:border-color .15s}
+.line-filter select:focus{border-color:var(--amber)}
+
+/* Mode toggle */
+.mode-toggle{display:flex;border:1.5px solid var(--border2);border-radius:3px;overflow:hidden;flex-shrink:0}
+.mode-btn{background:#000;border:none;color:var(--grey);font-family:var(--fm);font-size:9px;font-weight:700;letter-spacing:1px;padding:8px 10px;cursor:pointer;text-transform:uppercase;transition:all .15s;white-space:nowrap}
+.mode-btn:not(:last-child){border-right:1px solid var(--border2)}
+.mode-btn.on{background:var(--amber);color:#000}
+.mode-btn:hover:not(.on){color:var(--amber)}
+
+/* Clock */
+.clock{font-family:var(--fm);font-size:clamp(16px,2.2vw,24px);color:var(--amber);letter-spacing:3px;flex-shrink:0;margin-left:auto;white-space:nowrap}
+
+/* ═══════════════════════════════════════════
+   COLUMN HEADERS
+═══════════════════════════════════════════ */
+.col-hdr{background:#000;border-bottom:1px solid #1f1f00;display:grid;grid-template-columns:1fr 80px 100px 120px;padding:5px 16px;flex-shrink:0;gap:6px}
+.ch{font-family:var(--fm);font-size:9px;color:var(--grey);letter-spacing:2px;text-transform:uppercase;font-weight:600}
+.ch.r{text-align:right}.ch.c{text-align:center}
+
+/* ═══════════════════════════════════════════
+   BOARD (rows container)
+═══════════════════════════════════════════ */
+.board{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+
+/* Individual departure row */
+.row{
+  display:grid;
+  grid-template-columns:1fr 80px 100px 120px;
+  padding:0 16px;
+  border-bottom:1px solid var(--border);
+  align-items:center;
+  flex:1;min-height:0;
+  gap:6px;
+  animation:rowIn .28s ease both;
+}
+.row:nth-child(odd){background:#060600}
+.row:nth-child(even){background:var(--bg)}
+@keyframes rowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+
+/* Destination cell */
+.cell-dest{
+  display:flex;flex-direction:column;justify-content:center;
+  gap:2px;overflow:hidden;min-width:0;
+  padding:clamp(6px,1.1vh,12px) 0;
+}
+.dest-name{
+  font-size:clamp(17px,2.4vw,36px);
+  font-weight:700;color:var(--amber);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  line-height:1.05;letter-spacing:.3px;
+}
+
+/* ─── CALLING POINTS TICKER ─────────────────── */
+.ticker-wrap{
+  position:relative;overflow:hidden;
+  height:clamp(18px, 2.2vw, 22px);
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 16px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 16px),transparent 100%);
+}
+.ticker-inner{
+  display:inline-block;white-space:nowrap;
+  font-family:var(--fm);
+  font-size:clamp(10px,1.05vw,13px);
+  color:var(--amber2);
+  font-weight:600;letter-spacing:.3px;
+  line-height: 1.2;
+  padding-bottom: 2px;
+  padding-left:100%;
+  animation:tickScroll linear infinite;
+  will-change:transform;
+}
+.ticker-inner .stn{display:inline}
+.ticker-inner .arr{color:var(--amber3);margin:0 4px}
+@keyframes tickScroll{
+  from{transform:translateX(0)}
+  to{transform:translateX(-100%)}
+}
+.ticker-inner.speed-slow{animation-duration:36s}
+.ticker-inner.speed-med{animation-duration:26s}
+.ticker-inner.speed-fast{animation-duration:18s}
+
+.op-row{display:flex;align-items:center;gap:6px;margin-top:2px}
+.op-chip{font-family:var(--fm);font-size:9px;font-weight:700;padding:1px 8px;border-radius:2px;letter-spacing:.5px;display:inline-block;flex-shrink:0}
+
+/* Platform, Time, Status cells */
+.plat{text-align:center;font-family:var(--fm);font-size:clamp(16px,2vw,28px);font-weight:700;color:var(--white)}
+.plat.na{color:var(--grey2);font-size:clamp(12px,1.4vw,18px)}
+.time{text-align:right;font-family:var(--fm);font-size:clamp(18px,2.4vw,34px);font-weight:700;color:var(--amber);letter-spacing:1px;white-space:nowrap}
+.time.due{color:var(--red);animation:blinkT .85s ease-in-out infinite}
+.time.soon{color:var(--orange)}
+@keyframes blinkT{0%,100%{opacity:1}50%{opacity:.1}}
+.status{text-align:right;font-family:var(--fm);font-size:clamp(8px,.85vw,11px);letter-spacing:.4px;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.status-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.st-ok{color:var(--green)}.st-ok .status-dot{background:var(--green)}
+.st-late{color:var(--red)}.st-late .status-dot{background:var(--red)}
+.st-canc{color:var(--red);text-decoration:line-through}.st-canc .status-dot{background:var(--red)}
+.st-warn{color:var(--orange)}.st-warn .status-dot{background:var(--orange)}
+
+/* Empty / loading state */
+.board-msg{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:var(--fm);color:var(--grey2);letter-spacing:2px;gap:16px;text-align:center;padding:24px;
+}
+.board-msg-icon{font-size:clamp(32px,5vw,52px)}
+.board-msg-text{font-size:clamp(11px,1.2vw,14px)}
+
+/* ═══════════════════════════════════════════
+   SERVICE ALERT TICKER (bottom)
+═══════════════════════════════════════════ */
+.alert-bar{background:#0e0000;border-top:1px solid #1f0000;height:28px;display:none;align-items:center;flex-shrink:0;overflow:hidden}
+.alert-bar.on{display:flex}
+.alert-lbl{font-family:var(--fm);font-size:8px;color:var(--red);padding:0 10px;white-space:nowrap;border-right:1px solid #1f0000;flex-shrink:0;letter-spacing:2px;font-weight:700}
+.alert-scroll{flex:1;overflow:hidden;position:relative;height:100%}
+.alert-inner{position:absolute;white-space:nowrap;height:100%;display:flex;align-items:center;font-family:var(--fm);font-size:10px;color:#ff8888;animation:alertScroll 50s linear infinite}
+@keyframes alertScroll{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+
+/* ═══════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════ */
+.foot{background:#000;border-top:1px solid var(--border);display:flex;align-items:center;padding:5px 16px;flex-shrink:0;gap:12px;min-height:36px;flex-wrap:wrap}
+.live-badge{font-family:var(--fm);font-size:9px;color:var(--green);letter-spacing:1px;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.live-dot{width:4px;height:4px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite}
+.upd-time{font-family:var(--fm);font-size:9px;color:var(--grey);flex-shrink:0}
+
+/* Pagination */
+.pager{display:flex;align-items:center;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.pager-info{font-family:var(--fm);font-size:9px;color:var(--grey);letter-spacing:1px;margin-right:4px;white-space:nowrap}
+.pg-btn{width:22px;height:20px;border-radius:2px;background:var(--border);border:1px solid var(--grey2);font-family:var(--fm);font-size:10px;font-weight:700;color:var(--grey);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .12s;flex-shrink:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pg-btn:hover{border-color:var(--amber);color:var(--amber)}
+.pg-btn.cur{background:var(--amber);color:#000;border-color:var(--amber)}
+.pg-nav{width:26px;height:20px;border-radius:2px;background:var(--border);border:1px solid var(--grey2);font-family:var(--fm);font-size:12px;color:var(--grey);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .12s;touch-action:manipulation;user-select:none}
+.pg-nav:hover:not(.disabled){border-color:var(--amber);color:var(--amber)}
+.pg-nav.disabled{opacity:.25;cursor:default}
+
+.foot-right{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto}
+.brand-lbl{font-family:var(--fm);font-size:8px;color:var(--grey2);letter-spacing:2px}
+.refresh-bar{width:60px;height:2px;background:var(--border);border-radius:1px;overflow:hidden}
+.refresh-fill{height:100%;background:var(--amber3);border-radius:1px;transition:width 1s linear}
+
+/* ═══════════════════════════════════════════
+   OVERVIEW MODE HEADER
+═══════════════════════════════════════════ */
+.overview-header{background:var(--bg3);border-bottom:1px solid var(--border);padding:8px 16px;flex-shrink:0;display:none;justify-content:space-between;align-items:center}
+.overview-header.show{display:flex}
+.ov-title{font-size:14px;font-weight:600;letter-spacing:2px;color:var(--amber)}
+.ov-subtitle{font-family:var(--fm);font-size:9px;color:var(--grey);letter-spacing:1px}
+.ov-station-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.ov-tab{font-family:var(--fm);font-size:9px;font-weight:700;padding:4px 8px;border-radius:2px;background:var(--border);border:1px solid var(--grey2);color:var(--grey);cursor:pointer;letter-spacing:.5px;transition:all .15s;touch-action:manipulation}
+.ov-tab.active{background:var(--amber);color:#000;border-color:var(--amber)}
+.ov-tab:hover:not(.active){color:var(--amber);border-color:var(--amber3)}
+
+/* ═══════════════════════════════════════════
+   TV / FULLSCREEN MODE
+═══════════════════════════════════════════ */
+.tv-indicator{position:fixed;bottom:16px;right:16px;background:rgba(0,0,0,.7);border:1px solid var(--amber3);font-family:var(--fm);font-size:9px;color:var(--amber3);padding:4px 8px;border-radius:2px;display:none;letter-spacing:1px;z-index:999}
+:fullscreen .tv-indicator,.fullscreen-mode .tv-indicator{display:block}
+
+/* ═══════════════════════════════════════════
+   MOBILE RESPONSIVE
+═══════════════════════════════════════════ */
+@media(max-width:680px){
+  body{overflow:auto}
+  .board{overflow:visible;flex:unset}
+  .topbar{padding:6px 10px;gap:7px}
+  .search-wrap{flex:1 1 100%;order:1;max-width:100%}
+  .line-filter{order:2;flex-shrink:0}
+  .line-filter select{min-width:110px;max-width:130px;font-size:12px}
+  .mode-toggle{order:3;flex-shrink:0}
+  .clock{order:4;font-size:15px;letter-spacing:2px;margin-left:auto}
+  .search-wrap input{font-size:15px;padding:8px 34px 8px 12px}
+  .col-hdr{grid-template-columns:1fr 35px 65px 65px;padding:5px 10px;gap:4px}
+  .row{grid-template-columns:1fr 35px 65px 65px;padding:0 10px;flex:unset;min-height:66px;gap:4px}
+  .row .plat{display:flex;align-items:center;justify-content:center;font-size:14px}
+  .dest-name{font-size:15px}
+  .ticker-wrap{height:18px}
+  .ticker-inner{font-size:10px}
+  .time{font-size:16px;letter-spacing:0}
+  .status{font-size:8px}
+  .op-chip{font-size:8px;padding:1px 5px}
+  .foot{padding:5px 10px;gap:8px;flex-wrap:wrap}
+  .foot-right .brand-lbl{display:none}
+  .pager{order:3;flex:1 1 100%;justify-content:center;margin-top:2px}
+  .mode-btn{font-size:8px;padding:7px 8px}
+}
+
+@media(min-width:500px) and (max-width:680px){
+  .col-hdr{grid-template-columns:1fr 56px 80px 90px}
+  .row{grid-template-columns:1fr 56px 80px 90px}
+  .col-hdr .ch:nth-child(2){display:block}
+  .row .plat{display:flex;align-items:center;justify-content:center}
+}
+
+@media(min-width:1200px){
+  .col-hdr{grid-template-columns:1fr 90px 110px 140px}
+  .row{grid-template-columns:1fr 90px 110px 140px}
+}
+</style>
+</head>
+<body>
+
+<!-- ── TOP BAR ─────────────────────────────────── -->
+<div class="topbar" id="topbar">
+  <div class="search-wrap" id="search-wrap">
+    <input id="si" placeholder="Search station or line…" autocomplete="off" spellcheck="false" enterkeyhint="search"/>
+    <button class="search-clear" id="si-clear" aria-label="Clear">✕</button>
+    <div class="sugs" id="sugs"></div>
+  </div>
+  <div class="line-filter">
+    <select id="lf" aria-label="Filter by line">
+      <option value="all">All Lines</option>
+    </select>
+  </div>
+  <div class="mode-toggle">
+    <button class="mode-btn on" id="mode-station" onclick="setMode('station')">STATION</button>
+    <button class="mode-btn" id="mode-uk" onclick="setMode('uk')">UK&nbsp;VIEW</button>
+  </div>
+  <div class="clock" id="clock">00:00:00</div>
+</div>
+
+<!-- ── OVERVIEW MODE STATION TABS ──────────────── -->
+<div class="overview-header" id="ov-header">
+  <div>
+    <div class="ov-title">UK DEPARTURES</div>
+    <div class="ov-subtitle">SELECT A MAJOR TERMINUS</div>
+  </div>
+  <div class="ov-station-tabs" id="ov-tabs"></div>
+</div>
+
+<!-- ── COLUMN HEADERS ──────────────────────────── -->
+<div class="col-hdr">
+  <div class="ch">Destination &amp; Calling Points</div>
+  <div class="ch c">Plat</div>
+  <div class="ch r">Departs</div>
+  <div class="ch r">Status</div>
+</div>
+
+<!-- ── BOARD ───────────────────────────────────── -->
+<div class="board" id="board">
+  <div class="board-msg" id="init-msg">
+    <div class="board-msg-icon">🚆</div>
+    <div class="board-msg-text">SEARCH ANY UK STATION ABOVE<br>OR SWITCH TO UK VIEW</div>
+  </div>
+</div>
+
+<!-- ── SERVICE ALERTS TICKER ───────────────────── -->
+<div class="alert-bar" id="alert-bar">
+  <div class="alert-lbl">⚠ ALERT</div>
+  <div class="alert-scroll"><div class="alert-inner" id="alert-text"></div></div>
+</div>
+
+<!-- ── FOOTER ──────────────────────────────────── -->
+<div class="foot">
+  <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  <div class="upd-time" id="upd-time"></div>
+  <div class="pager" id="pager"></div>
+  <div class="foot-right">
+    <div class="brand-lbl">PLATFORMVIEW</div>
+    <div class="refresh-bar"><div class="refresh-fill" id="rfill" style="width:100%"></div></div>
+  </div>
+</div>
+
+<div class="tv-indicator">⊞ TV MODE</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════
+// DATA — Line colours
+// ═══════════════════════════════════════════════
+const TFL_LINES={
+  'bakerloo':{l:'Bakerloo',bg:'#B36305',fg:'#fff'},
+  'central':{l:'Central',bg:'#E32017',fg:'#fff'},
+  'circle':{l:'Circle',bg:'#FFD300',fg:'#000'},
+  'district':{l:'District',bg:'#00782A',fg:'#fff'},
+  'hammersmith-city':{l:'H&C',bg:'#F3A9BB',fg:'#000'},
+  'jubilee':{l:'Jubilee',bg:'#606060',fg:'#fff'},
+  'metropolitan':{l:'Met',bg:'#9B0056',fg:'#fff'},
+  'northern':{l:'Northern',bg:'#222',fg:'#fff'},
+  'piccadilly':{l:'Piccadilly',bg:'#003688',fg:'#fff'},
+  'victoria':{l:'Victoria',bg:'#0098D4',fg:'#fff'},
+  'waterloo-city':{l:'W&C',bg:'#95CDBA',fg:'#000'},
+  'dlr':{l:'DLR',bg:'#00A4A7',fg:'#fff'},
+  'windrush':{l:'Windrush',bg:'#E31B23',fg:'#fff'},
+  'weaver':{l:'Weaver',bg:'#711012',fg:'#fff'},
+  'suffragette':{l:'Suffragette',bg:'#277029',fg:'#fff'},
+  'liberty':{l:'Liberty',bg:'#828282',fg:'#fff'},
+  'lioness':{l:'Lioness',bg:'#FFC800',fg:'#000'},
+  'mildmay':{l:'Mildmay',bg:'#003D78',fg:'#fff'},
+  'elizabeth':{l:'Elizabeth',bg:'#6B20AA',fg:'#fff'},
+  'tflrail':{l:'TfL Rail',bg:'#0019A8',fg:'#fff'},
+  'tram':{l:'Tram',bg:'#6EC531',fg:'#000'},
+  'river-bus':{l:'River Bus',bg:'#009FE0',fg:'#fff'},
+};
+const NR_OPS={
+  GW:{l:'GWR',bg:'#0a7536',fg:'#fff'},GX:{l:'Gatwick Exp',bg:'#e21111',fg:'#fff'},
+  SN:{l:'Southern',bg:'#1D5D30',fg:'#fff'},SE:{l:'Southeastern',bg:'#21a0d2',fg:'#fff'},
+  TL:{l:'Thameslink',bg:'#e6007e',fg:'#fff'},GN:{l:'Great Northern',bg:'#003060',fg:'#fff'},
+  VT:{l:'Avanti',bg:'#f1842c',fg:'#fff'},XC:{l:'CrossCountry',bg:'#6b0000',fg:'#fff'},
+  LM:{l:'West Mids',bg:'#ff8200',fg:'#fff'},EM:{l:'East Mids',bg:'#832d82',fg:'#fff'},
+  HX:{l:'Heathrow Exp',bg:'#532d6d',fg:'#fff'},CC:{l:'c2c',bg:'#b20e6a',fg:'#fff'},
+  LE:{l:'Gtr Anglia',bg:'#d70428',fg:'#fff'},CH:{l:'Chiltern',bg:'#00538f',fg:'#fff'},
+  AW:{l:'TfW',bg:'#dc0019',fg:'#fff'},SR:{l:'ScotRail',bg:'#1c4789',fg:'#fff'},
+  NT:{l:'Northern',bg:'#002d62',fg:'#fff'},TP:{l:'TransPennine',bg:'#00b0e4',fg:'#000'},
+  HT:{l:'Hull Trains',bg:'#f06023',fg:'#fff'},SW:{l:'South Western',bg:'#24398c',fg:'#fff'},
+  GR:{l:'LNER',bg:'#c00000',fg:'#fff'},ME:{l:'Merseyrail',bg:'#fff200',fg:'#000'},
+  GC:{l:'Grand Central',bg:'#1c3e5e',fg:'#fff'},ES:{l:'Eurostar',bg:'#ffd700',fg:'#000'},
+  XR:{l:'Elizabeth',bg:'#6B20AA',fg:'#fff'},LO:{l:'Overground',bg:'#EE7C0E',fg:'#fff'},
+  CS:{l:'Caledonian',bg:'#002d62',fg:'#fff'},ZB:{l:'Lumo',bg:'#5c2d91',fg:'#fff'},
+  IL:{l:'Island Line',bg:'#1d8bca',fg:'#fff'},
+};
+
+// Line name aliases for search
+const LINE_SEARCH_ALIASES={
+  jubilee:{id:null,name:'Jubilee Line',type:'line-filter',filterVal:'jubilee',badge:'TUBE',badgeBg:'#606060',badgeFg:'#fff'},
+  northern:{id:null,name:'Northern Line',type:'line-filter',filterVal:'northern',badge:'TUBE',badgeBg:'#222',badgeFg:'#fff'},
+  central:{id:null,name:'Central Line',type:'line-filter',filterVal:'central',badge:'TUBE',badgeBg:'#E32017',badgeFg:'#fff'},
+  circle:{id:null,name:'Circle Line',type:'line-filter',filterVal:'circle',badge:'TUBE',badgeBg:'#FFD300',badgeFg:'#000'},
+  district:{id:null,name:'District Line',type:'line-filter',filterVal:'district',badge:'TUBE',badgeBg:'#00782A',badgeFg:'#fff'},
+  victoria:{id:null,name:'Victoria Line',type:'line-filter',filterVal:'victoria',badge:'TUBE',badgeBg:'#0098D4',badgeFg:'#fff'},
+  piccadilly:{id:null,name:'Piccadilly Line',type:'line-filter',filterVal:'piccadilly',badge:'TUBE',badgeBg:'#003688',badgeFg:'#fff'},
+  metropolitan:{id:null,name:'Metropolitan Line',type:'line-filter',filterVal:'metropolitan',badge:'TUBE',badgeBg:'#9B0056',badgeFg:'#fff'},
+  bakerloo:{id:null,name:'Bakerloo Line',type:'line-filter',filterVal:'bakerloo',badge:'TUBE',badgeBg:'#B36305',badgeFg:'#fff'},
+  elizabeth:{id:null,name:'Elizabeth Line',type:'line-filter',filterVal:'elizabeth',badge:'ELIZ',badgeBg:'#6B20AA',badgeFg:'#fff'},
+  dlr:{id:null,name:'DLR',type:'line-filter',filterVal:'dlr',badge:'DLR',badgeBg:'#00A4A7',badgeFg:'#fff'},
+  overground:{id:null,name:'London Overground',type:'line-filter',filterVal:'london-overground',badge:'OVGD',badgeBg:'#EE7C0E',badgeFg:'#fff'},
+  tram:{id:null,name:'Tramlink',type:'line-filter',filterVal:'tram',badge:'TRAM',badgeBg:'#6EC531',badgeFg:'#000'},
+  thameslink:{id:null,name:'Thameslink',type:'line-filter',filterVal:'nr-TL',badge:'NR',badgeBg:'#e6007e',badgeFg:'#fff'},
+  southern:{id:null,name:'Southern Railway',type:'line-filter',filterVal:'nr-SN',badge:'NR',badgeBg:'#1D5D30',badgeFg:'#fff'},
+  lner:{id:null,name:'LNER',type:'line-filter',filterVal:'nr-GR',badge:'NR',badgeBg:'#c00000',badgeFg:'#fff'},
+  avanti:{id:null,name:'Avanti West Coast',type:'line-filter',filterVal:'nr-VT',badge:'NR',badgeBg:'#f1842c',badgeFg:'#fff'},
+  southeastern:{id:null,name:'Southeastern',type:'line-filter',filterVal:'nr-SE',badge:'NR',badgeBg:'#21a0d2',badgeFg:'#fff'},
+  scotrail:{id:null,name:'ScotRail',type:'line-filter',filterVal:'nr-SR',badge:'NR',badgeBg:'#1c4789',badgeFg:'#fff'},
+  gwr:{id:null,name:'GWR (Great Western)',type:'line-filter',filterVal:'nr-GW',badge:'NR',badgeBg:'#0a7536',badgeFg:'#fff'},
+};
+
+// ═══════════════════════════════════════════════
+// UK Stations (450+)
+// ═══════════════════════════════════════════════
+const STATIONS=[
+  {n:'London Waterloo',c:'WAT'},{n:'London Victoria',c:'VIC'},{n:'London Bridge',c:'LBG'},
+  {n:'London Paddington',c:'PAD'},{n:'London Euston',c:'EUS'},{n:"London King's Cross",c:'KGX'},
+  {n:'London St Pancras',c:'STP'},{n:'London Charing Cross',c:'CHX'},{n:'London Cannon Street',c:'CST'},
+  {n:'London Liverpool Street',c:'LST'},{n:'London Marylebone',c:'MYB'},{n:'London Blackfriars',c:'BFR'},
+  {n:'London Fenchurch Street',c:'FST'},{n:'Clapham Junction',c:'CLJ'},{n:'East Croydon',c:'ECR'},
+  {n:'West Croydon',c:'WCY'},{n:'Stratford',c:'SRA'},{n:'Vauxhall',c:'VXH'},
+  {n:'Brixton',c:'BRX'},{n:'Denmark Hill',c:'DMK'},{n:'Peckham Rye',c:'PMR'},
+  {n:'Queens Road Peckham',c:'QRP'},{n:'New Cross',c:'NWX'},{n:'New Cross Gate',c:'NXG'},
+  {n:'Loughborough Junction',c:'LGJ'},{n:'Herne Hill',c:'HNH'},{n:'Tulse Hill',c:'TUL'},
+  {n:'Balham',c:'BAL'},{n:'Streatham',c:'STE'},{n:'Streatham Hill',c:'SRH'},
+  {n:'Streatham Common',c:'SRC'},{n:'Wandsworth Road',c:'WWR'},{n:'Clapham High Street',c:'CLP'},
+  {n:'Norwood Junction',c:'NWD'},{n:'Crystal Palace',c:'CYP'},{n:'Gipsy Hill',c:'GPH'},
+  {n:'West Norwood',c:'WNW'},{n:'Thornton Heath',c:'TTH'},{n:'Selhurst',c:'SRS'},
+  {n:'Norbury',c:'NRB'},{n:'Forest Hill',c:'FSH'},{n:'Sydenham',c:'SYD'},
+  {n:'Sydenham Hill',c:'SYH'},{n:'Penge West',c:'PNW'},{n:'Anerley',c:'ANZ'},
+  {n:'Honor Oak Park',c:'HPA'},{n:'Brockley',c:'BCY'},{n:'Crofton Park',c:'CFT'},
+  {n:'Catford',c:'CTF'},{n:'Catford Bridge',c:'CBR'},{n:'Bellingham',c:'BGM'},
+  {n:'Beckenham Junction',c:'BKJ'},{n:'Beckenham Hill',c:'BKH'},{n:'Birkbeck',c:'BIK'},
+  {n:'Wandsworth Common',c:'WSW'},{n:'Purley',c:'PUR'},{n:'South Croydon',c:'SCY'},
+  {n:'Purley Oaks',c:'PUO'},{n:'Sanderstead',c:'SNR'},{n:'Riddlesdown',c:'RDD'},
+  {n:'Upper Warlingham',c:'UWL'},{n:'Whyteleafe',c:'WHY'},{n:'Whyteleafe South',c:'WHS'},
+  {n:'Caterham',c:'CAT'},{n:'Kenley',c:'KLY'},{n:'Coulsdon South',c:'CDS'},
+  {n:'Coulsdon Town',c:'CDT'},{n:'Merstham',c:'MRS'},{n:'Redhill',c:'RDH'},
+  {n:'Reigate',c:'REI'},{n:'Horley',c:'HOR'},{n:'Three Bridges',c:'TBD'},
+  {n:'Haywards Heath',c:'HHE'},{n:'Burgess Hill',c:'BUG'},{n:'Hassocks',c:'HSK'},
+  {n:'Preston Park',c:'PRP'},{n:'Mitcham Junction',c:'MIJ'},{n:'Hackbridge',c:'HCB'},
+  {n:'Carshalton',c:'CSH'},{n:'Carshalton Beeches',c:'CAB'},{n:'Wallington',c:'WLT'},
+  {n:'Waddon',c:'WDO'},{n:'Sutton',c:'SUO'},{n:'Sutton Common',c:'SUC'},
+  {n:'St Helier',c:'SIH'},{n:'Mitcham Eastfields',c:'MTC'},{n:'Wimbledon',c:'WIM'},
+  {n:'Wimbledon Chase',c:'WCH'},{n:'Raynes Park',c:'RAY'},{n:'New Malden',c:'NEM'},
+  {n:'Berrylands',c:'BRS'},{n:'Surbiton',c:'SUR'},{n:'Kingston',c:'KNG'},
+  {n:'Norbiton',c:'NBT'},{n:'Motspur Park',c:'MOT'},{n:'Worcester Park',c:'WCP'},
+  {n:'Cheam',c:'CHE'},{n:'Earlsfield',c:'EAD'},{n:'Haydons Road',c:'HYR'},
+  {n:'Tooting',c:'TOO'},{n:'Bromley South',c:'BMS'},{n:'Bromley North',c:'BMN'},
+  {n:'Shortlands',c:'SHS'},{n:'Oxshott',c:'OXS'},{n:'Claygate',c:'CLG'},
+  {n:'Esher',c:'ESH'},{n:'Hampton Court',c:'HMC'},{n:'Thames Ditton',c:'THD'},
+  {n:'Hinchley Wood',c:'HNW'},{n:'Hersham',c:'HER'},{n:'Walton-on-Thames',c:'WAL'},
+  {n:'Weybridge',c:'WYB'},{n:'Addlestone',c:'ADD'},{n:'Chertsey',c:'CHY'},
+  {n:'Virginia Water',c:'VIR'},{n:'Egham',c:'EGH'},{n:'Staines',c:'SNS'},
+  {n:'Feltham',c:'FEL'},{n:'Strawberry Hill',c:'STW'},{n:'Twickenham',c:'TWI'},
+  {n:'Richmond',c:'RMD'},{n:'St Margarets',c:'SMG'},{n:'Whitton',c:'WTN'},
+  {n:'Isleworth',c:'ISL'},{n:'Brentford',c:'BFD'},{n:'Kew Bridge',c:'KWB'},
+  {n:'Chiswick',c:'CHK'},{n:'Syon Lane',c:'SYL'},{n:'Chessington South',c:'CSS'},
+  {n:'Chessington North',c:'CSN'},{n:'Malden Manor',c:'MLM'},{n:'Tolworth',c:'TOL'},
+  {n:'Leatherhead',c:'LHD'},{n:'Epsom',c:'EPS'},{n:'Ewell East',c:'EWE'},
+  {n:'Ewell West',c:'EWW'},{n:'Stoneleigh',c:'SNL'},{n:'Dorking',c:'DKG'},
+  {n:'Gatwick Airport',c:'GTW'},{n:'East Grinstead',c:'EGR'},{n:'Hove',c:'HOV'},
+  {n:'Brighton',c:'BTN'},{n:'Eastbourne',c:'EBN'},{n:'Hastings',c:'HGS'},
+  {n:'Bexhill',c:'BEX'},{n:'Worthing',c:'WRH'},{n:'West Worthing',c:'WWO'},
+  {n:'Lancing',c:'LAC'},{n:'Shoreham-by-Sea',c:'SSE'},{n:'Littlehampton',c:'LIT'},
+  {n:'Arundel',c:'ARU'},{n:'Chichester',c:'CCH'},{n:'Bognor Regis',c:'BOG'},
+  {n:'Barnham',c:'BAA'},{n:'Ashford International',c:'AFK'},{n:'Dover Priory',c:'DVP'},
+  {n:'Folkestone Central',c:'FKC'},{n:'Canterbury West',c:'CBW'},{n:'Canterbury East',c:'CBE'},
+  {n:'Maidstone East',c:'MDE'},{n:'Maidstone West',c:'MDW'},{n:'Tonbridge',c:'TON'},
+  {n:'Sevenoaks',c:'SEV'},{n:'Tunbridge Wells',c:'TBW'},{n:'Gravesend',c:'GRV'},
+  {n:'Dartford',c:'DFD'},{n:'Chatham',c:'CTM'},{n:'Rochester',c:'RTR'},
+  {n:'Gillingham Kent',c:'GLM'},{n:'Strood',c:'SOO'},{n:'Sittingbourne',c:'SIT'},
+  {n:'Faversham',c:'FAV'},{n:'Margate',c:'MAR'},{n:'Ramsgate',c:'RAM'},
+  {n:'Deal',c:'DEL'},{n:'Stansted Airport',c:'SSD'},{n:'Cambridge',c:'CBG'},
+  {n:'Cambridge North',c:'CMB'},{n:'Ely',c:'ELY'},{n:"King's Lynn",c:'KLN'},
+  {n:'Ipswich',c:'IPS'},{n:'Norwich',c:'NRW'},{n:'Peterborough',c:'PBR'},
+  {n:'Colchester',c:'COL'},{n:'Chelmsford',c:'CHM'},{n:'Southend Victoria',c:'SOV'},
+  {n:'Southend Central',c:'SOC'},{n:'Romford',c:'RMF'},{n:'Shenfield',c:'SNF'},
+  {n:'Brentwood',c:'BRE'},{n:'Basildon',c:'BSO'},{n:'Laindon',c:'LAI'},
+  {n:'Heathrow Terminal 2&3',c:'HXX'},{n:'Heathrow Terminal 4',c:'HAF'},
+  {n:'Heathrow Terminal 5',c:'HWV'},{n:'Reading',c:'RDG'},{n:'Slough',c:'SLO'},
+  {n:'Windsor & Eton Central',c:'WNC'},{n:'Windsor & Eton Riverside',c:'WNR'},
+  {n:'Maidenhead',c:'MAI'},{n:'Twyford',c:'TWY'},{n:'Basingstoke',c:'BSK'},
+  {n:'Winchester',c:'WIN'},{n:'Southampton Central',c:'SOU'},
+  {n:'Southampton Airport Parkway',c:'SOA'},{n:'Eastleigh',c:'ESL'},
+  {n:'Portsmouth Harbour',c:'PMH'},{n:'Portsmouth & Southsea',c:'PMS'},
+  {n:'Fratton',c:'FTN'},{n:'Havant',c:'HAV'},{n:'Fareham',c:'FRM'},
+  {n:'Bournemouth',c:'BMH'},{n:'Poole',c:'POO'},{n:'Weymouth',c:'WEY'},
+  {n:'Salisbury',c:'SAL'},{n:'Andover',c:'ADV'},{n:'Woking',c:'WOK'},
+  {n:'Guildford',c:'GLD'},{n:'Farnham',c:'FNH'},{n:'Aldershot',c:'AHT'},
+  {n:'Farnborough',c:'FNB'},{n:'Hook',c:'HOK'},{n:'Fleet',c:'FLE'},
+  {n:'Watford Junction',c:'WFJ'},{n:'Luton',c:'LUT'},{n:'Luton Airport Parkway',c:'LTN'},
+  {n:'St Albans',c:'SAA'},{n:'Harpenden',c:'HPD'},{n:'Welwyn Garden City',c:'WGC'},
+  {n:'Hatfield',c:'HAT'},{n:'Hertford North',c:'HFN'},{n:'Stevenage',c:'SVG'},
+  {n:'Hitchin',c:'HIT'},{n:'Letchworth',c:'LET'},{n:'Baldock',c:'BDK'},
+  {n:'Royston',c:'ROY'},{n:'Oxford',c:'OXF'},{n:'Bicester North',c:'BCS'},
+  {n:'Newbury',c:'NBY'},{n:'Didcot Parkway',c:'DID'},{n:'Oxford Parkway',c:'OXP'},
+  {n:'Swindon',c:'SWI'},{n:'Chippenham',c:'CPM'},{n:'Bath Spa',c:'BTH'},
+  {n:'Bristol Temple Meads',c:'BRI'},{n:'Bristol Parkway',c:'BPW'},
+  {n:'Weston-super-Mare',c:'WSM'},{n:'Taunton',c:'TAU'},{n:'Bridgwater',c:'BWT'},
+  {n:'Exeter St Davids',c:'EXD'},{n:'Exeter Central',c:'EXC'},{n:'Exmouth',c:'EXM'},
+  {n:'Newton Abbot',c:'NTA'},{n:'Torquay',c:'TQY'},{n:'Paignton',c:'PGN'},
+  {n:'Totnes',c:'TOT'},{n:'Plymouth',c:'PLY'},{n:'Liskeard',c:'LSK'},
+  {n:'Bodmin Parkway',c:'BOD'},{n:'Truro',c:'TRU'},{n:'Redruth',c:'RED'},
+  {n:'Camborne',c:'CBN'},{n:'St Erth',c:'SER'},{n:'Penzance',c:'PNZ'},
+  {n:'Birmingham New Street',c:'BHM'},{n:'Birmingham International',c:'BHI'},
+  {n:'Birmingham Moor Street',c:'BMO'},{n:'Birmingham Snow Hill',c:'BSW'},
+  {n:'Coventry',c:'COV'},{n:'Leicester',c:'LEI'},{n:'Nottingham',c:'NOT'},
+  {n:'Derby',c:'DBY'},{n:'Wolverhampton',c:'WVH'},{n:'Walsall',c:'WSL'},
+  {n:'Shrewsbury',c:'SHR'},{n:'Telford Central',c:'TFC'},{n:'Hereford',c:'HFD'},
+  {n:'Worcester Shrub Hill',c:'WOS'},{n:'Worcester Foregate Street',c:'WOF'},
+  {n:'Gloucester',c:'GCR'},{n:'Cheltenham Spa',c:'CNM'},{n:'Tamworth',c:'TAM'},
+  {n:'Stafford',c:'STA'},{n:'Stoke-on-Trent',c:'SOT'},{n:'Milton Keynes Central',c:'MKC'},
+  {n:'Northampton',c:'NMP'},{n:'Banbury',c:'BAN'},{n:'Leamington Spa',c:'LMS'},
+  {n:'Stratford-upon-Avon',c:'SAV'},{n:'Nuneaton',c:'NUM'},{n:'Lichfield Trent Valley',c:'LTV'},
+  {n:'Rugby',c:'RUG'},{n:'Crewe',c:'CRE'},{n:'Macclesfield',c:'MAC'},
+  {n:'Stockport',c:'SPT'},{n:'Wilmslow',c:'WML'},{n:'Altrincham',c:'ALT'},
+  {n:'Redditch',c:'RDC'},{n:'Bromsgrove',c:'BMV'},{n:'Lichfield City',c:'LIC'},
+  {n:'Manchester Piccadilly',c:'MAN'},{n:'Manchester Victoria',c:'MCV'},
+  {n:'Manchester Oxford Road',c:'MCO'},{n:'Manchester Airport',c:'MIA'},
+  {n:'Liverpool Lime Street',c:'LIV'},{n:'Liverpool Central',c:'LVC'},
+  {n:'Liverpool South Parkway',c:'LPY'},{n:'Preston',c:'PRE'},
+  {n:'Blackpool North',c:'BPN'},{n:'Blackpool South',c:'BPS'},
+  {n:'Lancaster',c:'LAN'},{n:'Wigan North Western',c:'WGN'},{n:'Wigan Wallgate',c:'WGW'},
+  {n:'Bolton',c:'BON'},{n:'Warrington Bank Quay',c:'WBQ'},{n:'Warrington Central',c:'WAC'},
+  {n:'Runcorn',c:'RUN'},{n:'Chester',c:'CTR'},{n:'Wrexham General',c:'WRX'},
+  {n:'Llandudno Junction',c:'LLJ'},{n:'Bangor',c:'BNG'},{n:'Holyhead',c:'HHD'},
+  {n:'Windermere',c:'WDM'},{n:'Oxenholme',c:'OXN'},{n:'Penrith',c:'PNR'},
+  {n:'Carlisle',c:'CAR'},{n:'Barrow-in-Furness',c:'BIF'},{n:'Chorley',c:'CRL'},
+  {n:'Leyland',c:'LEY'},{n:'Burnley Manchester Road',c:'BYM'},{n:'Accrington',c:'ACC'},
+  {n:'Blackburn',c:'BBN'},{n:'Clitheroe',c:'CLH'},{n:'Rochdale',c:'RCD'},
+  {n:'Huddersfield',c:'HUD'},{n:'Halifax',c:'HFX'},{n:'Bradford Interchange',c:'BDI'},
+  {n:'Bradford Forster Square',c:'BDQ'},{n:'Harrogate',c:'HGT'},
+  {n:'Leeds',c:'LDS'},{n:'York',c:'YRK'},{n:'Doncaster',c:'DON'},
+  {n:'Sheffield',c:'SHF'},{n:'Newcastle',c:'NCL'},{n:'Durham',c:'DAM'},
+  {n:'Sunderland',c:'SUN'},{n:'Middlesbrough',c:'MBR'},{n:'Darlington',c:'DAR'},
+  {n:'Northallerton',c:'NTR'},{n:'Hull',c:'HUL'},{n:'Selby',c:'SBY'},
+  {n:'Scarborough',c:'SCA'},{n:'Bridlington',c:'BDT'},{n:'Wakefield Westgate',c:'WKF'},
+  {n:'Wakefield Kirkgate',c:'WKK'},{n:'Barnsley',c:'BNY'},{n:'Chesterfield',c:'CHD'},
+  {n:'Rotherham Central',c:'RMC'},{n:'Gateshead',c:'GHD'},{n:'Hexham',c:'HEX'},
+  {n:'Morpeth',c:'MPT'},{n:'Alnmouth',c:'ALM'},{n:'Berwick-upon-Tweed',c:'BWK'},
+  {n:'Cardiff Central',c:'CDF'},{n:'Cardiff Queen Street',c:'CDQ'},{n:'Swansea',c:'SWA'},
+  {n:'Newport',c:'NWP'},{n:'Bridgend',c:'BGN'},{n:'Port Talbot Parkway',c:'PTA'},
+  {n:'Neath',c:'NTH'},{n:'Llanelli',c:'LLE'},{n:'Carmarthen',c:'CMN'},
+  {n:'Pembroke Dock',c:'PMD'},{n:'Aberystwyth',c:'AYW'},{n:'Welshpool',c:'WLP'},
+  {n:'Flint',c:'FLN'},{n:'Rhyl',c:'RHL'},{n:'Llandudno',c:'LLD'},
+  {n:'Pontypridd',c:'PPD'},{n:'Caerphilly',c:'CPH'},{n:'Merthyr Tydfil',c:'MER'},
+  {n:'Barry Island',c:'BAI'},{n:'Barry',c:'BAR'},{n:'Penarth',c:'PEN'},
+  {n:'Edinburgh Waverley',c:'EDB'},{n:'Edinburgh Park',c:'EDP'},{n:'Haymarket',c:'HYM'},
+  {n:'Musselburgh',c:'MUS'},{n:'Dunbar',c:'DUN'},{n:'Glasgow Central',c:'GLC'},
+  {n:'Glasgow Queen Street',c:'GLQ'},{n:'Aberdeen',c:'ABD'},{n:'Dundee',c:'DEE'},
+  {n:'Perth',c:'PTH'},{n:'Inverness',c:'INV'},{n:'Stirling',c:'STG'},
+  {n:'Falkirk High',c:'FKK'},{n:'Falkirk Grahamston',c:'FKG'},{n:'Motherwell',c:'MTH'},
+  {n:'Hamilton Central',c:'HNC'},{n:'Ayr',c:'AYR'},{n:'Paisley Canal',c:'PCN'},
+  {n:'Greenock Central',c:'GKC'},{n:'Dumbarton Central',c:'DBC'},
+  {n:'Helensburgh Central',c:'HLC'},{n:'Fort William',c:'FTW'},{n:'Mallaig',c:'MLG'},
+  {n:'Oban',c:'OBN'},{n:'Kyle of Lochalsh',c:'KYL'},{n:'Thurso',c:'THS'},
+  {n:'Wick',c:'WCK'},{n:'Stranraer',c:'STR'},{n:'Dumfries',c:'DMF'},
+  {n:'Kilmarnock',c:'KMK'},{n:'Troon',c:'TRN'},{n:'Largs',c:'LAR'},
+  {n:'Gourock',c:'GRK'},{n:'Wemyss Bay',c:'WMS'},{n:'Pitlochry',c:'PIT'},
+  {n:'Aviemore',c:'AVM'},{n:'Kingussie',c:'KGS'},
+  {n:'Belfast Lanyon Place',c:'BLP'},{n:'Belfast Great Victoria Street',c:'BVS'},
+  {n:'Derry',c:'DY'},{n:'Coleraine',c:'CLE'},{n:'Lisburn',c:'LSB'},
+];
+
+// UK Overview Mode — major terminal stations
+const UK_OVERVIEW_STATIONS=[
+  {n:'London Waterloo',c:'WAT'},{n:'London Victoria',c:'VIC'},
+  {n:'London Paddington',c:'PAD'},{n:"London King's Cross",c:'KGX'},
+  {n:'London Euston',c:'EUS'},{n:'London Liverpool Street',c:'LST'},
+  {n:'London Bridge',c:'LBG'},{n:'Manchester Piccadilly',c:'MAN'},
+  {n:'Edinburgh Waverley',c:'EDB'},{n:'Glasgow Central',c:'GLC'},
+  {n:'Birmingham New Street',c:'BHM'},{n:'Bristol Temple Meads',c:'BRI'},
+  {n:'Leeds',c:'LDS'},{n:'Cardiff Central',c:'CDF'},
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let appMode='station';   // 'station' | 'uk'
+let stop=null;           // current station {id,name,type,crs}
+let ovStation=null;      // current UK overview station
+let allRowsRaw=[];       // all fetched rows (unfiltered)
+let allRows=[];          // filtered rows
+let currentPage=0;
+let totalPages=1;
+let pageSize=6;
+let pageCycleTimer=null;
+let pagePauseUntil=0;
+let refreshTimer=null;
+let refreshSecs=30;
+const PAGE_DURATION=10000;  // 10s auto-cycle
+const MANUAL_PAUSE=25000;   // pause auto-cycle for 25s after tap
+
+// Search state
+let searchDb=null;
+let kbdIdx=-1;
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+function tickClock(){document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);}
+setInterval(tickClock,1000);tickClock();
+
+// ═══════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════
+const siEl=document.getElementById('si');
+const sugsEl=document.getElementById('sugs');
+const siClr=document.getElementById('si-clear');
+
+siEl.addEventListener('input',()=>{
+  clearTimeout(searchDb);
+  kbdIdx=-1;
+  const q=siEl.value.trim();
+  siClr.classList.toggle('on',q.length>0);
+  if(q.length<1){hideSugs();return;}
+  // Show local results immediately
+  const local=buildLocalResults(q);
+  showSugs(local);
+  // Then fetch TfL async
+  searchDb=setTimeout(()=>fetchTflAndMerge(q,local),240);
+});
+
+siEl.addEventListener('keydown',e=>{
+  const items=[...sugsEl.querySelectorAll('.sug')];
+  if(e.key==='Escape'){hideSugs();return;}
+  if(e.key==='ArrowDown'){e.preventDefault();kbdIdx=Math.min(items.length-1,kbdIdx+1);setKbd(items);}
+  if(e.key==='ArrowUp'){e.preventDefault();kbdIdx=Math.max(-1,kbdIdx-1);setKbd(items);}
+  if(e.key==='Enter'){e.preventDefault();const t=kbdIdx>=0?items[kbdIdx]:items[0];if(t)t.click();}
+});
+siEl.addEventListener('focus',()=>{
+  if(siEl.value.trim().length>=1){
+    const local=buildLocalResults(siEl.value.trim());
+    if(local.length)showSugs(local);
+  }
+});
+siEl.addEventListener('blur',()=>setTimeout(hideSugs,200));
+sugsEl.addEventListener('mousedown',e=>e.preventDefault());
+siClr.addEventListener('click',clearSearch);
+
+function setKbd(items){items.forEach((it,i)=>it.classList.toggle('active',i===kbdIdx));}
+
+function buildLocalResults(q){
+  const ql=q.toLowerCase();
+  const results=[];
+  // 1. Check line name aliases first
+  for(const[key,alias]of Object.entries(LINE_SEARCH_ALIASES)){
+    if(alias.name.toLowerCase().includes(ql)||key.includes(ql)){
+      results.push({...alias,_score:key.startsWith(ql)?3:2});
+    }
+  }
+  // 2. Station names from local list
+  STATIONS.forEach(s=>{
+    const nl=s.n.toLowerCase();
+    let score=0;
+    if(nl.startsWith(ql))score=4;
+    else if(nl.split(/\s+/).some(w=>w.startsWith(ql)))score=3;
+    else if(nl.includes(ql))score=2;
+    if(score>0){
+      results.push({id:s.c,name:s.n,type:'nr',crs:s.c,badge:'NR',badgeBg:'#1c1c1c',badgeFg:'#888',sub:'National Rail · '+s.c,_score:score});
+    }
+  });
+  results.sort((a,b)=>b._score-a._score);
+  return results.slice(0,10);
+}
+
+async function fetchTflAndMerge(q,existingResults){
+  try{
+    const r=await fetch(`https://api.tfl.gov.uk/StopPoint/Search/${encodeURIComponent(q)}?modes=tube,dlr,overground,elizabeth-line,tram,river-bus,national-rail&maxResults=8`);
+    const d=await r.json();
+    const tflItems=(d.matches||[]).map(s=>{
+      const ms=tflModeStyle(s.modes||[]);
+      const cleaned=cleanName(s.name);
+      // Check if this station also has NR service
+      const nrMatch=STATIONS.find(n=>n.n.toLowerCase()===cleaned.toLowerCase());
+      const type=nrMatch?'both':'tfl';
+      const sub=type==='both'?'TfL + National Rail · '+nrMatch.c:'TfL · '+s.modes.slice(0,2).join(', ');
+      return{id:s.id,name:cleaned,type,crs:nrMatch?nrMatch.c:null,badge:ms.badge,badgeBg:ms.bg,badgeFg:ms.fg,sub,_score:5};
+    });
+    // Merge: TfL items + existing local items (dedup by name)
+    const tflNames=new Set(tflItems.map(t=>t.name.toLowerCase()));
+    const nrOnly=existingResults.filter(r=>r.type!=='line-filter'&&!tflNames.has(r.name.toLowerCase()));
+    const lineFilters=existingResults.filter(r=>r.type==='line-filter');
+    const merged=[...lineFilters,...tflItems,...nrOnly].slice(0,12);
+    showSugs(merged);
+  }catch(_){}
+}
+
+function tflModeStyle(modes){
+  const m=(modes[0]||'').toLowerCase();
+  if(m.includes('tube'))       return{badge:'TUBE',bg:'#003088',fg:'#fff'};
+  if(m.includes('elizabeth'))  return{badge:'ELIZ',bg:'#6B20AA',fg:'#fff'};
+  if(m.includes('overground')) return{badge:'OVGD',bg:'#EE7C0E',fg:'#fff'};
+  if(m.includes('dlr'))        return{badge:'DLR', bg:'#00A4A7',fg:'#fff'};
+  if(m.includes('tram'))       return{badge:'TRAM',bg:'#6EC531',fg:'#000'};
+  if(m.includes('river'))      return{badge:'RIVER',bg:'#009FE0',fg:'#fff'};
+  return{badge:'TfL',bg:'#003088',fg:'#fff'};
+}
+
+function showSugs(results){
+  if(!results.length){hideSugs();return;}
+  sugsEl.innerHTML=results.map((r,i)=>{
+    const d=encodeURIComponent(JSON.stringify(r));
+    return`<div class="sug" tabindex="-1" data-r="${d}" onclick="onSugClick(this)">
+      <span class="sug-badge" style="background:${r.badgeBg};color:${r.badgeFg}">${r.badge}</span>
+      <div class="sug-body">
+        <div class="sug-name">${esc(r.name)}</div>
+        ${r.sub?`<div class="sug-sub">${esc(r.sub||'')}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  sugsEl.classList.add('show');
+}
+
+function hideSugs(){sugsEl.classList.remove('show');kbdIdx=-1;}
+
+function onSugClick(el){
+  const r=JSON.parse(decodeURIComponent(el.dataset.r));
+  if(r.type==='line-filter'){
+    // Apply line filter and keep current station
+    document.getElementById('lf').value=r.filterVal;
+    hideSugs();
+    siEl.value='';siClr.classList.remove('on');
+    applyFilterAndRender();
+    return;
+  }
+  pickStation(r);
+}
+
+function clearSearch(){
+  siEl.value='';siClr.classList.remove('on');
+  siEl.focus();hideSugs();
+  if(appMode==='station'){
+    clearBoard();stop=null;
+    try{localStorage.removeItem('pv');}catch(_){}
+  }
+}
+
+// ═══════════════════════════════════════════════
+// STATION PICK
+// ═══════════════════════════════════════════════
+function pickStation(r){
+  stop=r;hideSugs();
+  siEl.value=r.name;siClr.classList.add('on');
+  siEl.blur();
+  try{localStorage.setItem('pv',JSON.stringify(stop));}catch(_){}
+  if(appMode!=='station')setMode('station',false);
+  loadData();
+  startRefreshCycle();
+}
+
+function clearBoard(){
+  allRowsRaw=[];allRows=[];currentPage=0;totalPages=1;
+  document.getElementById('board').innerHTML=`<div class="board-msg"><div class="board-msg-icon">🚆</div><div class="board-msg-text">SEARCH ANY UK STATION ABOVE<br>OR SWITCH TO UK VIEW</div></div>`;
+  document.getElementById('pager').innerHTML='';
+  document.getElementById('upd-time').textContent='';
+  document.getElementById('alert-bar').classList.remove('on');
+  clearTimers();
+}
+
+// ═══════════════════════════════════════════════
+// MODE SWITCHING
+// ═══════════════════════════════════════════════
+function setMode(m,load=true){
+  appMode=m;
+  document.getElementById('mode-station').classList.toggle('on',m==='station');
+  document.getElementById('mode-uk').classList.toggle('on',m==='uk');
+  document.getElementById('ov-header').classList.toggle('show',m==='uk');
+  if(m==='uk'){
+    siEl.placeholder='Filter UK overview…';
+    buildOvTabs();
+    if(load){
+      ovStation=ovStation||UK_OVERVIEW_STATIONS[0];
+      loadOvStation(ovStation);
+    }
+  } else {
+    siEl.placeholder='Search station or line…';
+    if(load&&stop)loadData();
+    else if(load)clearBoard();
+  }
+}
+
+function buildOvTabs(){
+  const tabs=document.getElementById('ov-tabs');
+  tabs.innerHTML=UK_OVERVIEW_STATIONS.map(s=>
+    `<div class="ov-tab${ovStation&&ovStation.c===s.c?' active':''}" onclick="selectOvStation('${s.c}','${esc(s.n)}')">${s.n.replace('London ','')}</div>`
+  ).join('');
+}
+
+function selectOvStation(crs,name){
+  ovStation={c:crs,n:name};
+  buildOvTabs();
+  loadOvStation(ovStation);
+  startRefreshCycle();
+}
+
+async function loadOvStation(s){
+  showLoading();
+  const rows=await loadNR(s.c);
+  allRowsRaw=rows.sort((a,b)=>a.sortKey-b.sortKey);
+  updateLineFilterOptions();
+  applyFilterAndRender();
+  document.getElementById('upd-time').textContent='Upd '+new Date().toTimeString().slice(0,8);
+}
+
+// ═══════════════════════════════════════════════
+// LINE FILTER
+// ═══════════════════════════════════════════════
+document.getElementById('lf').addEventListener('change',()=>{
+  applyFilterAndRender();
+  currentPage=0;renderPageBar();renderCurrentPage();
+});
+
+function applyFilter(){
+  const f=document.getElementById('lf').value;
+  if(f==='all'){allRows=[...allRowsRaw];return;}
+  if(f==='nr'){
+    allRows=allRowsRaw.filter(r=>r._kind==='nr' && r._op!=='LO' && r._op!=='XR');
+    return;
+  }
+  if(f.startsWith('nr-')){const op=f.slice(3);allRows=allRowsRaw.filter(r=>r._kind==='nr'&&r._op===op);return;}
+  if(f==='london-overground'){
+    const ovKeys=['windrush','weaver','suffragette','liberty','lioness','mildmay','london-overground'];
+    allRows=allRowsRaw.filter(r=>r._kind==='tfl'&&ovKeys.includes(r._tflKey));
+    return;
+  }
+  allRows=allRowsRaw.filter(r=>r._kind==='tfl'&&r._tflKey===f);
+}
+
+function updateLineFilterOptions(){
+  const lf=document.getElementById('lf');
+  const cur=lf.value;
+  lf.innerHTML='<option value="all">All Lines</option>';
+  const seen=new Set();
+  const opts=[];
+  const ovKeys=['windrush','weaver','suffragette','liberty','lioness','mildmay','london-overground'];
+  const hasSpecOv=allRowsRaw.some(r=>r._kind==='tfl' && ovKeys.includes(r._tflKey));
+  const hasSpecEliz=allRowsRaw.some(r=>r._kind==='tfl' && r._tflKey==='elizabeth');
+
+  allRowsRaw.forEach(r=>{
+    let val,text;
+    if(r._kind==='tfl'){val=r._tflKey;text=r.op.l;}
+    else if(r._kind==='nr'){
+      if(r._op==='LO' && hasSpecOv) return;
+      if(r._op==='XR' && hasSpecEliz) return;
+      val='nr-'+r._op;text=r.op.l;
+    }
+    if(val&&!seen.has(val)){seen.add(val);opts.push({val,text,kind:r._kind});}
+  });
+  opts.sort((a,b)=>a.text.localeCompare(b.text));
+  if(opts.some(o=>o.kind==='nr')){
+    const o=document.createElement('option');o.value='nr';o.textContent='All National Rail';lf.appendChild(o);
+  }
+  if(opts.some(o=>ovKeys.includes(o.val))){
+    const o=document.createElement('option');o.value='london-overground';o.textContent='All Overground';lf.appendChild(o);
+  }
+  opts.forEach(o=>{
+    const opt=document.createElement('option');opt.value=o.val;opt.textContent=o.text;lf.appendChild(opt);
+  });
+  if([...lf.options].some(o=>o.value===cur))lf.value=cur;
+  else lf.value='all';
+}
+
+function applyFilterAndRender(){
+  applyFilter();
+  const ps=calcPageSize();
+  totalPages=Math.max(1,Math.ceil(allRows.length/ps));
+  if(currentPage>=totalPages)currentPage=0;
+  renderCurrentPage();renderPageBar();
+  startPageCycle();
+}
+
+// ═══════════════════════════════════════════════
+// DATA LOADING
+// ═══════════════════════════════════════════════
+async function loadData(){
+  if(!stop)return;
+  showLoading();
+  try{
+    const tasks=[];
+    const isTflId=stop.id&&!/^[A-Z]{3}$/.test(stop.id);
+    if(isTflId&&(stop.type==='tfl'||stop.type==='both'))tasks.push(loadTfl(stop.id));
+    if((stop.type==='nr'||stop.type==='both')&&stop.crs)tasks.push(loadNR(stop.crs));
+    if(stop.type==='nr'&&!stop.crs&&stop.id)tasks.push(loadNR(stop.id));
+    const results=await Promise.all(tasks);
+    allRowsRaw=results.flat().filter(Boolean).sort((a,b)=>a.sortKey-b.sortKey);
+    updateLineFilterOptions();
+    applyFilterAndRender();
+    document.getElementById('upd-time').textContent='Upd '+new Date().toTimeString().slice(0,8);
+    if(stop.type==='tfl'||stop.type==='both')fetchTflStatus();
+  }catch(e){
+    document.getElementById('board').innerHTML=`<div class="board-msg"><div class="board-msg-icon">⚠</div><div class="board-msg-text">CONNECTION ERROR — RETRYING</div></div>`;
+  }
+}
+
+// ── TfL ─────────────────────────────────────────
+async function loadTfl(id){
+  let data=await tflArrivals(id);
+  if(!data.length){
+    try{
+      const info=await fetch(`https://api.tfl.gov.uk/StopPoint/${id}`).then(r=>r.json());
+      if(info){
+        if(!stop.crs){
+          const crsP=(info.additionalProperties||[]).find(p=>p.key==='CrsCode');
+          if(crsP?.value)stop.crs=crsP.value;
+        }
+        const kids=collectKids(info);
+        if(kids.length){const a=await Promise.all(kids.map(tflArrivals));data=a.flat();}
+      }
+    }catch(_){}
+  }
+  return data.filter(a=>typeof a.timeToStation==='number').map(a=>{
+    const mins=Math.floor(a.timeToStation/60);
+    const dest=cleanName(a.destinationName||a.towards||'Unknown');
+    const li=resolveTflLine(a.lineId,a.lineName);
+    const pp=parsePlat(a.platformName);
+    const{td,tc}=fmtMins(mins);
+    const dirLabel=pp.dir?pp.dir+' service':'Service towards '+dest;
+    return{
+      dest,calling:dirLabel,callingPts:[],
+      op:li,plat:pp.num||'—',td,tc,
+      statusText:'ON TIME',statusCls:'st-ok',sortKey:a.timeToStation,
+      _kind:'tfl',_tflKey:li._key||''
+    };
+  });
+}
+
+async function tflArrivals(id){
+  try{const r=await fetch(`https://api.tfl.gov.uk/StopPoint/${id}/Arrivals`);return r.ok?r.json():[];}catch(_){return[];}
+}
+
+function collectKids(s){
+  const ids=[];
+  function w(n){
+    if(!n)return;
+    if(n.id&&n.id!==s.id)ids.push(n.id);
+    (n.children||[]).forEach(w);
+    (n.childStopPoints||[]).forEach(w);
+  }
+  w(s);return[...new Set(ids)].slice(0,24);
+}
+
+function resolveTflLine(id,name){
+  const k=(id||'').toLowerCase();
+  const n=(name||'').toLowerCase();
+  for(const[key,v]of Object.entries(TFL_LINES))if(k.includes(key))return{...v,_key:key};
+  for(const[key,v]of Object.entries(TFL_LINES))if(n.includes(key))return{...v,_key:key};
+  if(k.includes('overground')||n.includes('overground'))return{l:'Overground',bg:'#EE7C0E',fg:'#fff',_key:'london-overground'};
+  // Reliable fallback to ensure trains are always visible
+  return{l:(name||id||'TfL').slice(0,16),bg:'#1a1a1a',fg:'#aaa',_key:''};
+}
+
+// ── National Rail ────────────────────────────────
+const NR_ENDPOINTS=[
+  'https://huxley2.azurewebsites.net/departures/{crs}/25',
+  'https://national-rail-api.davwheat.dev/departures/{crs}/25',
+];
+
+async function loadNR(crs){
+  let d=null;
+  for(const tmpl of NR_ENDPOINTS){
+    try{
+      const r=await fetch(tmpl.replace('{crs}',crs));
+      if(r.ok){const j=await r.json();if(j&&Array.isArray(j.trainServices)){d=j;break;}}
+    }catch(_){}
+  }
+  if(!d)return[];
+  return(d.trainServices||[]).map(s=>{
+    const dest=cleanName((s.destination||[{locationName:'Unknown'}])[0].locationName);
+    const op=NR_OPS[s.operatorCode]||{l:s.operatorCode||'Rail',bg:'#1a1a1a',fg:'#aaa'};
+    const plat=s.platform||'—';
+    const canc=!!(s.isCancelled||s.cancelReason);
+    const{td,tc}=canc?{td:'CANC',tc:'due'}:nrFmt(s.std,s.etd);
+    const delayed=!canc&&s.etd&&s.etd!=='On time'&&/^\d{2}:\d{2}$/.test(s.etd)&&s.etd!==s.std;
+    const statusText=canc?'CANCELLED':delayed?'DELAYED '+s.etd:'ON TIME';
+    const statusCls=canc?'st-canc':delayed?'st-late':'st-ok';
+    // ── Extract all calling point station names ──
+    const callingPts=[];
+    try{
+      const arr=(s.subsequentCallingPoints||[])[0];
+      if(arr?.callingPoint){
+        arr.callingPoint.forEach(p=>{if(p.locationName)callingPts.push({n:p.locationName,t:p.st||p.et||'',canc:p.isCancelled});});
+      }
+    }catch(_){}
+    const calling=buildCallingText(callingPts);
+    const sortKey=nrMins(s.std,s.etd)*60;
+    return{dest,calling,callingPts,op,plat,td,tc,statusText,statusCls,sortKey,_kind:'nr',_op:s.operatorCode||''};
+  });
+}
+
+// Build "Calling at West Croydon (14:38) → Norwood Junction (14:42) → …"
+function buildCallingText(pts){
+  if(!pts.length)return '';
+  const shown=pts.slice(0,8).map(p=>p.n+(p.t?' ('+p.t+')':'')).join(' → ');
+  const extra=pts.length>8?` → +${pts.length-8} more`:'';
+  return 'Calling at '+shown+extra;
+}
+
+// NR time helpers
+function nrMins(std,etd){
+  const t=(etd&&/^\d{2}:\d{2}$/.test(etd)&&etd!=='On time'&&etd!=='Delayed'&&etd!=='Cancelled')?etd:std;
+  if(!t||!/^\d{2}:\d{2}$/.test(t))return 999;
+  const now=new Date();const[h,m]=t.split(':').map(Number);
+  const then=new Date();then.setHours(h,m,0,0);
+  if(then-now<-60000)then.setDate(then.getDate()+1);
+  return Math.floor((then-now)/60000);
+}
+function nrFmt(std,etd){
+  if(!etd||etd==='On time')return{td:std||'—',tc:''};
+  if(etd==='Cancelled')return{td:'CANC',tc:'due'};
+  if(etd==='Delayed')return{td:'DELAY',tc:'due'};
+  if(/^\d{2}:\d{2}$/.test(etd)){const m=nrMins(std,etd);return{td:etd,tc:m<=0?'due':m<=2?'soon':''};}
+  return{td:std||'—',tc:''};
+}
+
+// TfL Status
+async function fetchTflStatus(){
+  try{
+    const r=await fetch('https://api.tfl.gov.uk/Line/Mode/tube,dlr,overground,elizabeth-line,tram/Status');
+    if(!r.ok)return;
+    const lines=await r.json();const alts=[];
+    lines.forEach(l=>(l.lineStatuses||[]).forEach(s=>{
+      if(s.statusSeverity<10){
+        const desc=s.statusSeverityDescription||'';
+        const reason=(s.disruption?.description||'').slice(0,100);
+        if(desc&&desc!=='Good Service')alts.push(`${l.name.toUpperCase()}: ${desc}${reason?' — '+reason:''}`);
+      }
+    }));
+    const bar=document.getElementById('alert-bar');
+    if(alts.length){bar.classList.add('on');document.getElementById('alert-text').textContent=alts.join('   ◆   ');}
+    else bar.classList.remove('on');
+  }catch(_){}
+}
+
+// ═══════════════════════════════════════════════
+// PAGINATION
+// ═══════════════════════════════════════════════
+function calcPageSize(){
+  const h=window.innerHeight;
+  // Estimate row height based on viewport
+  const rowH=Math.max(68,h*0.1);
+  const boardH=h-180; // subtract header + footer estimate
+  return Math.max(4,Math.floor(boardH/rowH));
+}
+
+function renderCurrentPage(){
+  const ps=calcPageSize();
+  pageSize=ps;
+  const start=currentPage*ps;
+  const rows=allRows.slice(start,start+ps);
+  renderRows(rows);
+}
+
+function renderPageBar(){
+  const pager=document.getElementById('pager');
+  if(totalPages<=1){pager.innerHTML='';return;}
+  const prev=`<div class="pg-nav${currentPage===0?' disabled':''}" onclick="goPage(${currentPage-1})">‹</div>`;
+  const next=`<div class="pg-nav${currentPage===totalPages-1?' disabled':''}" onclick="goPage(${currentPage+1})">›</div>`;
+  const info=`<span class="pager-info">PAGE ${currentPage+1}/${totalPages}</span>`;
+  const dots=Array.from({length:totalPages},(_,i)=>
+    `<div class="pg-btn${i===currentPage?' cur':''}" onclick="goPage(${i})">${i+1}</div>`
+  ).join('');
+  pager.innerHTML=prev+info+dots+next;
+}
+
+function goPage(n){
+  if(n<0||n>=totalPages)return;
+  currentPage=n;
+  renderCurrentPage();renderPageBar();
+  pagePauseUntil=Date.now()+MANUAL_PAUSE;
+}
+
+// Keyboard 1-9 page jump (not when typing in inputs)
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;
+  const n=parseInt(e.key);
+  if(!isNaN(n)&&n>=1&&n<=9&&n<=totalPages)goPage(n-1);
+  if(e.key==='ArrowRight')goPage(currentPage+1);
+  if(e.key==='ArrowLeft')goPage(currentPage-1);
+});
+
+function startPageCycle(){
+  clearInterval(pageCycleTimer);
+  if(totalPages<=1)return;
+  pageCycleTimer=setInterval(()=>{
+    if(Date.now()<pagePauseUntil)return;
+    currentPage=(currentPage+1)%totalPages;
+    renderCurrentPage();renderPageBar();
+  },PAGE_DURATION);
+}
+
+// ═══════════════════════════════════════════════
+// RENDER ROWS
+// ═══════════════════════════════════════════════
+function renderRows(rows){
+  const board=document.getElementById('board');
+  if(!rows.length){
+    board.innerHTML=`<div class="board-msg"><div class="board-msg-icon">🚆</div><div class="board-msg-text">NO MATCHING DEPARTURES</div></div>`;
+    return;
+  }
+  board.innerHTML=rows.map((r,i)=>rowHTML(r,i)).join('');
+}
+
+function rowHTML(r,i){
+  const callingText = (r.calling || '').trim();
+  const len=callingText.length;
+  const speedCls=len<60?'speed-fast':len<120?'speed-med':'speed-slow';
+  return `<div class="row" style="animation-delay:${i*0.04}s">
+    <div class="cell-dest">
+      <div class="dest-name">${esc(r.dest)}</div>
+      ${callingText?`<div class="ticker-wrap"><div class="ticker-inner ${speedCls}">${esc(callingText)}</div></div>`:''}
+      <div class="op-row">
+        <span class="op-chip" style="background:${r.op.bg};color:${r.op.fg}">${r.op.l}</span>
+      </div>
+    </div>
+    <div class="plat${r.plat==='—'?' na':''}">${r.plat}</div>
+    <div class="time ${r.tc}">${r.td}</div>
+    <div class="status ${r.statusCls}">
+      <span>${r.statusText}</span>
+      <div class="status-dot"></div>
+    </div>
+  </div>`;
+}
+
+function showLoading(){
+  document.getElementById('board').innerHTML=`<div class="board-msg"><div class="board-msg-icon" style="animation:blinkT .6s ease-in-out infinite">⬤</div><div class="board-msg-text">LOADING LIVE DATA…</div></div>`;
+  document.getElementById('pager').innerHTML='';
+}
+
+// ═══════════════════════════════════════════════
+// AUTO REFRESH
+// ═══════════════════════════════════════════════
+function startRefreshCycle(){
+  clearInterval(refreshTimer);
+  refreshSecs=30;
+  document.getElementById('rfill').style.width='100%';
+  refreshTimer=setInterval(()=>{
+    refreshSecs--;
+    document.getElementById('rfill').style.width=(refreshSecs/30*100)+'%';
+    if(refreshSecs<=0){
+      clearInterval(refreshTimer);
+      if(appMode==='station'&&stop)loadData();
+      else if(appMode==='uk'&&ovStation)loadOvStation(ovStation);
+      startRefreshCycle();
+    }
+  },1000);
+}
+
+function clearTimers(){
+  clearInterval(refreshTimer);
+  clearInterval(pageCycleTimer);
+  document.getElementById('rfill').style.width='100%';
+}
+
+// ═══════════════════════════════════════════════
+// FULLSCREEN / TV MODE
+// ═══════════════════════════════════════════════
+document.addEventListener('dblclick',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON')return;
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().catch(()=>{});
+  } else {
+    document.exitFullscreen();
+  }
+});
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function fmtMins(m){if(m<=0)return{td:'DUE',tc:'due'};if(m<=2)return{td:m+' min',tc:'soon'};return{td:m+' min',tc:''};}
+function parsePlat(raw){if(!raw)return{num:null,dir:null};const pm=raw.match(/[Pp]latform\s*(\w+)/);const dm=raw.match(/^(North|South|East|West|Inner|Outer)bound/i);return{num:pm?pm[1]:null,dir:dm?dm[0].replace(/bound/i,'B'):null};}
+function cleanName(s){return(s||'').replace(/\s*\([^)]*\)\s*/g,'').replace(/Underground Station|Rail Station|DLR Station|Tram Stop/gi,'').trim();}
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ═══════════════════════════════════════════════
+// BOOT — restore from localStorage
+// ═══════════════════════════════════════════════
+(function boot(){
+  try{
+    const s=localStorage.getItem('pv');
+    if(s){
+      stop=JSON.parse(s);
+      if(stop?.id){
+        siEl.value=stop.name;
+        siClr.classList.add('on');
+        loadData();
+        startRefreshCycle();
+      }
+    }
+  }catch(_){}
+})();
+</script>
+</body>
+</html>
